@@ -1,0 +1,37 @@
+[
+  {
+    "timestamp": "2026-04-23 15:44:19",
+    "total_packets": 9540,
+    "total_domain_hits": 745,
+    "total_unique_domains": 27,
+    "most_used_category": "Browsing"
+  },
+  {
+    "timestamp": "2026-04-23 12:09:30",
+    "total_packets": 3461,
+    "total_domain_hits": 252,
+    "total_unique_domains": 14,
+    "most_used_category": "Browsing"
+  },
+  {
+    "timestamp": "2026-04-23 11:42:29",
+    "total_packets": 19995,
+    "total_domain_hits": 370,
+    "total_unique_domains": 17,
+    "most_used_category": "Browsing"
+  },
+  {
+    "timestamp": "2026-04-23 11:34:47",
+    "total_packets": 8854,
+    "total_domain_hits": 321,
+    "total_unique_domains": 14,
+    "most_used_category": "Browsing"
+  },
+  {
+    "timestamp": "2026-04-23 11:28:49",
+    "total_packets": 10340,
+    "total_domain_hits": 465,
+    "total_unique_domains": 19,
+    "most_used_category": "Browsing"
+  }
+]

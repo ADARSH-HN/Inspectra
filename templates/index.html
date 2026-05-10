@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Network Traffic Analyzer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="bg-blur bg-1"></div>
+    <div class="bg-blur bg-2"></div>
+
+    <main class="container">
+        <header class="hero">
+            <h1>Smart Network Traffic Analyzer</h1>
+            <p>
+                Capture traffic from Wi-Fi, extract DNS + TLS SNI domains, classify apps,
+                detect anomalies, and visualize activity.
+            </p>
+
+            <div class="capture-controls">
+                <form action="{{ url_for('start_capture') }}" method="post">
+                    <label class="duration-label" for="interface_name">Interface</label>
+                    <select id="interface_name" name="interface_name" class="duration-select">
+                        {% if interfaces %}
+                            {% for iface in interfaces %}
+                                <option value="{{ iface.id }}" {% if selected_interface == iface.id %}selected{% endif %}>
+                                    {{ iface.id }} - {{ iface.name }}
+                                </option>
+                            {% endfor %}
+                        {% else %}
+                            <option value="{{ selected_interface }}" selected>{{ selected_interface }}</option>
+                        {% endif %}
+                    </select>
+                    <label class="duration-label" for="capture_duration">Max Duration</label>
+                    <select id="capture_duration" name="capture_duration" class="duration-select">
+                        <option value="0" {% if capture_max_duration == 0 %}selected{% endif %}>Manual Stop</option>
+                        <option value="5" {% if capture_max_duration == 5 %}selected{% endif %}>5s</option>
+                        <option value="10" {% if capture_max_duration == 10 %}selected{% endif %}>10s</option>
+                        <option value="30" {% if capture_max_duration == 30 %}selected{% endif %}>30s</option>
+                    </select>
+                    <button class="capture-btn" type="submit" {% if is_running %}disabled{% endif %}>
+                        Start Capture
+                    </button>
+                </form>
+
+                <form action="{{ url_for('stop_capture') }}" method="post">
+                    <button class="capture-btn stop-btn" type="submit" {% if not is_running and not pcap_exists %}disabled{% endif %}>
+                        {% if is_running %}Stop Capture & Analyze{% else %}Analyze Latest Capture{% endif %}
+                    </button>
+                </form>
+
+                <form action="{{ url_for('clear_results') }}" method="post">
+                    <button class="capture-btn clear-btn" type="submit">Clear Results</button>
+                </form>
+
+                <form action="{{ url_for('download_report') }}" method="get">
+                    <button class="capture-btn export-btn" type="submit" {% if not result.data %}disabled{% endif %}>
+                        Download Report (CSV)
+                    </button>
+                </form>
+
+                <form action="{{ url_for('download_report_pdf') }}" method="get">
+                    <button class="capture-btn pdf-btn" type="submit" {% if not result.data %}disabled{% endif %}>
+                        Download Report (PDF)
+                    </button>
+                </form>
+            </div>
+
+            <div class="status-row">
+                <span class="badge">Now: {{ now }}</span>
+                {% if is_running and capture_started_at %}
+                    <span class="badge">Capture started: {{ capture_started_at }}</span>
+                {% endif %}
+                {% if result.timestamp %}
+                    <span class="badge">Last update: {{ result.timestamp }}</span>
+                {% endif %}
+            </div>
+        </header>
+
+        <section class="card">
+            <h2>System Status</h2>
+            <p class="status status-{{ result.status }}">{{ result.message }}</p>
+        </section>
+
+        <section class="card" id="live-panel">
+            <h2>Live Traffic Dashboard</h2>
+            <p id="live-status">{% if is_running %}Live monitoring is active...{% else %}Start capture to see live updates.{% endif %}</p>
+            <div class="grid live-grid">
+                <article class="mini-stat">
+                    <h4>Live Packets</h4>
+                    <p id="live-packets">0</p>
+                </article>
+                <article class="mini-stat">
+                    <h4>Live Domain Hits</h4>
+                    <p id="live-hits">0</p>
+                </article>
+                <article class="mini-stat">
+                    <h4>Top Category</h4>
+                    <p id="live-category">N/A</p>
+                </article>
+            </div>
+            <h3>Live Top Domains</h3>
+            <ul class="alerts" id="live-domains"></ul>
+
+            <h3>Live Top Apps</h3>
+            <ul class="alerts" id="live-apps"></ul>
+
+            <section class="live-charts-grid">
+                <article class="card chart-card">
+                    <h3>Requests Per Second</h3>
+                    <canvas id="packet-rate-chart" height="70"></canvas>
+                </article>
+                <article class="card chart-card">
+                    <h3>Domains Per Second</h3>
+                    <canvas id="domain-rate-chart" height="70"></canvas>
+                </article>
+            </section>
+
+            <article class="card chart-card">
+                <h3>Protocol Usage Over Time</h3>
+                <canvas id="protocol-usage-chart" height="75"></canvas>
+            </article>
+        </section>
+
+        {% if result.data %}
+            <section class="grid">
+                <article class="card stat-card">
+                    <h3>Total Packets</h3>
+                    <p>{{ result.data.analysis.total_packets }}</p>
+                </article>
+                <article class="card stat-card">
+                    <h3>DNS Domains</h3>
+                    <p>{{ result.data.dns_count }}</p>
+                </article>
+                <article class="card stat-card">
+                    <h3>TLS SNI Domains</h3>
+                    <p>{{ result.data.tls_sni_count }}</p>
+                </article>
+                <article class="card stat-card">
+                    <h3>Top Category</h3>
+                    <p>{{ result.data.analysis.most_used_category }}</p>
+                </article>
+                <article class="card stat-card">
+                    <h3>Active Domain Hits</h3>
+                    <p>{{ result.data.analysis.total_domain_hits }}</p>
+                </article>
+                <article class="card stat-card">
+                    <h3>Unique Domains</h3>
+                    <p>{{ result.data.analysis.total_unique_domains }}</p>
+                </article>
+            </section>
+
+            <section class="card">
+                <h2>Usage Behavior Detection</h2>
+                <p>{{ result.data.analysis.usage_behavior }}</p>
+            </section>
+
+            <section class="card">
+                <h2>Threat Score</h2>
+                {% set threat = result.data.analysis.threat_score %}
+                {% if threat %}
+                    <div class="threat-box threat-{{ threat.color }}">
+                        <p class="threat-score">{{ threat.score }} / 100 - {{ threat.level }}</p>
+                        <p>Unknown Ratio: {{ threat.unknown_ratio }}%</p>
+                        {% if threat.reasons %}
+                            <ul class="alerts">
+                                {% for reason in threat.reasons %}
+                                <li>{{ reason }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <p>Threat score not available.</p>
+                {% endif %}
+            </section>
+
+            <section class="grid two-col">
+                <article class="card">
+                    <h2>Top Domains</h2>
+                    {% if result.data.analysis.top_domains %}
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Domain</th>
+                                    <th>Count</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for domain, count in result.data.analysis.top_domains %}
+                                <tr>
+                                    <td>{{ domain }}</td>
+                                    <td>{{ count }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% else %}
+                        <p>No domains found in this capture.</p>
+                    {% endif %}
+                </article>
+
+                <article class="card">
+                    <h2>Category Classification</h2>
+                    {% if result.data.analysis.category_breakdown %}
+                        <ul class="chips">
+                            {% for category, count in result.data.analysis.category_breakdown %}
+                            <li>
+                                <span>{{ category }}</span>
+                                <strong>{{ count }}</strong>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p>No category data available.</p>
+                    {% endif %}
+                </article>
+            </section>
+
+            <section class="card">
+                <h2>Top Apps Used</h2>
+                {% if result.data.analysis.top_apps %}
+                    <canvas id="top-apps-chart" height="52"></canvas>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>App / Group</th>
+                                <th>Count</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for app_name, count in result.data.analysis.top_apps %}
+                            <tr>
+                                <td>{{ app_name }}</td>
+                                <td>{{ count }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <p>No app-level data available.</p>
+                {% endif %}
+            </section>
+
+            <section class="card">
+                <h2>Device-wise Tracking</h2>
+                {% if result.data.analysis.device_tracking %}
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Source Device (IP)</th>
+                                <th>App / Grouped Domain</th>
+                                <th>Category</th>
+                                <th>Behavior</th>
+                                <th>Count</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in result.data.analysis.device_tracking %}
+                            <tr>
+                                <td>{{ item.src_ip }}</td>
+                                <td>{{ item.app_or_domain }}</td>
+                                <td>{{ item.category }}</td>
+                                <td>{{ item.device_behavior }}</td>
+                                <td>{{ item.count }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <p>No device-wise data available.</p>
+                {% endif %}
+            </section>
+
+            <section class="card">
+                <h2>Advanced Intrusion Alerts</h2>
+                {% if result.data.analysis.intrusion_alerts %}
+                    <ul class="alerts alerts-high">
+                        {% for alert in result.data.analysis.intrusion_alerts %}
+                        <li>
+                            <strong>{{ alert.type }}</strong>
+                            <span>{{ alert.message }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p>No intrusion alert signals detected.</p>
+                {% endif %}
+
+                <h3>Suspicious Domain Alerts</h3>
+                {% if result.data.analysis.suspicious_alerts %}
+                    <ul class="alerts alerts-suspicious">
+                        {% for alert in result.data.analysis.suspicious_alerts %}
+                        <li>
+                            <strong>{{ alert.domain }}</strong>
+                            <span>({{ alert.count }} hits) - {{ alert.reason }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p>No suspicious domains detected.</p>
+                {% endif %}
+            </section>
+
+            <section class="card">
+                <h2>Protocol Analyzer</h2>
+                {% if result.data.analysis.protocol_stats %}
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Protocol</th>
+                                <th>Packets</th>
+                                <th>Share</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in result.data.analysis.protocol_stats %}
+                            <tr>
+                                <td>{{ row.protocol }}</td>
+                                <td>{{ row.count }}</td>
+                                <td>{{ row.percentage }}%</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <p>No protocol stats available.</p>
+                {% endif %}
+            </section>
+
+            <section class="grid two-col">
+                <article class="card">
+                <h2>Top 5 Domains Graph</h2>
+                <img
+                    class="graph"
+                    src="{{ url_for('static', filename='graph.png') }}?v={{ result.graph_version if result.graph_version else 0 }}"
+                    alt="Top domains bar chart"
+                />
+                </article>
+                <article class="card">
+                <h2>Top Categories Pie Chart</h2>
+                <img
+                    class="graph"
+                    src="{{ url_for('static', filename='category_pie.png') }}?v={{ result.pie_version if result.pie_version else 0 }}"
+                    alt="Category pie chart"
+                />
+                </article>
+            </section>
+
+            <section class="card">
+                <h2>Session History</h2>
+                {% if history_entries %}
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Scan Time</th>
+                                <th>Total Packets</th>
+                                <th>Total Hits</th>
+                                <th>Unique Domains</th>
+                                <th>Top Category</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in history_entries %}
+                            <tr>
+                                <td>{{ item.timestamp }}</td>
+                                <td>{{ item.total_packets }}</td>
+                                <td>{{ item.total_domain_hits }}</td>
+                                <td>{{ item.total_unique_domains }}</td>
+                                <td>{{ item.most_used_category }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <p>No previous scans yet.</p>
+                {% endif %}
+            </section>
+        {% endif %}
+    </main>
+
+    <script>
+        window.CAPTURE_RUNNING = {{ 'true' if is_running else 'false' }};
+        window.TOP_APPS = {{ (result.data.analysis.top_apps if result.data and result.data.analysis and result.data.analysis.top_apps else []) | tojson }};
+    </script>
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
