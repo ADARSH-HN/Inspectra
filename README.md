@@ -109,13 +109,6 @@ Open:
 - Install dependencies again: `pip install -r requirements.txt`
 - Ensure `reportlab` is installed in the active Python environment.
 
-## Next Improvements (Suggested)
-
-- Config file for thresholds and category rules.
-- Better domain grouping using public suffix parsing.
-- Persistent database-backed history.
-- Longer-term trend storage for live graph history.
-
 ## License
 
-Educational/demo project. Add a formal LICENSE file if needed.
+Educational/demo project.
