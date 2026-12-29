@@ -1,3 +1,5 @@
+![Inspectra: Smart Network Traffic Analyzer](assets/banner.svg)
+
 # Inspectra: Smart Network Traffic Analyzer
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
@@ -151,6 +153,7 @@ To recognize more services, add entries to `CATEGORY_RULES` in [analyzer.py](ana
 Inspectra/
 ├── app.py                 # Flask routes, capture control, reports, history
 ├── analyzer.py            # Tshark parsing, classification, alerts, scoring, charts
+├── assets/banner.svg      # README banner
 ├── templates/index.html   # Dashboard page
 ├── static/                # Styles, live dashboard script, generated charts
 ├── captures/              # Latest PCAP and session history

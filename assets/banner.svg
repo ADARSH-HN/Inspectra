@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" role="img" aria-labelledby="t d">
+  <title id="t">Inspectra: Smart Network Traffic Analyzer</title>
+  <desc id="d">Animated banner with packets moving along network lines and a pulsing traffic waveform.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07131f"/><stop offset="1" stop-color="#0d2b3a"/>
+    </linearGradient>
+    <linearGradient id="fade" x1="0" x2="1">
+      <stop offset="0" stop-color="#2dd4bf" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#2dd4bf"/>
+      <stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="clip"><rect width="1200" height="300" rx="16"/></clipPath>
+    <path id="p1" d="M-20 50H300L350 28H850L900 50H1220"/>
+    <path id="p2" d="M-20 95H190L240 62H960L1010 95H1220"/>
+  </defs>
+  <style>
+    text{font-family:'Segoe UI',Helvetica,Arial,sans-serif;text-anchor:middle}
+    .wave{stroke-dasharray:160 1240;animation:run 5s linear infinite}
+    @keyframes run{from{stroke-dashoffset:1400}to{stroke-dashoffset:0}}
+    @media (prefers-reduced-motion:reduce){.wave{animation:none;stroke-dasharray:none}.packets{display:none}}
+  </style>
+  <g clip-path="url(#clip)">
+    <rect width="1200" height="300" fill="url(#bg)"/>
+    <g fill="none" stroke="#24505f" stroke-width="2">
+      <use href="#p1"/><use href="#p2"/>
+    </g>
+    <g class="packets">
+      <circle r="5" fill="#2dd4bf"><animateMotion dur="6s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle>
+      <circle r="4" fill="#fbbf24"><animateMotion dur="6s" begin="-2.4s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle>
+      <circle r="5" fill="#2dd4bf"><animateMotion dur="8s" begin="-4s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle>
+      <circle r="4" fill="#fb7185"><animateMotion dur="8s" begin="-1s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle>
+    </g>
+    <text x="600" y="158" font-size="76" font-weight="700" fill="#f8fafc" letter-spacing="3">Inspectra</text>
+    <text x="600" y="200" font-size="25" fill="#a5c4cf">Smart Network Traffic Analyzer</text>
+    <g fill="none" stroke-linejoin="round" stroke-width="3">
+      <path id="w" stroke="#24505f" d="M0 255H180l12-22 16 40 14-28 10 10H470l10-14 14 28 14-40 16 36 10-10H760l12-26 16 44 14-30 10 12H1010l10-16 14 28 12-12H1200"/>
+      <path class="wave" stroke="#2dd4bf" pathLength="1400" d="M0 255H180l12-22 16 40 14-28 10 10H470l10-14 14 28 14-40 16 36 10-10H760l12-26 16 44 14-30 10 12H1010l10-16 14 28 12-12H1200"/>
+    </g>
+    <rect y="297" width="1200" height="3" fill="url(#fade)"/>
+  </g>
+</svg>
